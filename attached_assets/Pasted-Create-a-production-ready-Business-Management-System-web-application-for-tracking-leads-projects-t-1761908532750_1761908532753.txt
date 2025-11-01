@@ -1,0 +1,823 @@
+Create a production-ready Business Management System web application for tracking leads, projects, tasks, and finances with complete interconnected workflows and real-time data synchronization.
+
+═══════════════════════════════════════════════════════════════
+
+TECHNICAL STACK SPECIFICATIONS:
+
+Frontend Framework:
+- React 18+ with TypeScript (strict mode enabled)
+- Vite as the build tool for optimal performance
+- Tailwind CSS for responsive styling with custom design tokens
+- shadcn/ui components for consistent UI elements
+- React Hook Form with Zod validation for form handling
+- React Query (TanStack Query) for efficient data fetching and caching
+- Recharts for interactive data visualizations
+- React DnD (Drag and Drop) for Kanban task boards
+- date-fns for date manipulation and formatting
+- React Router v6 for client-side routing
+- Lucide React for icon system
+
+Backend & Database:
+- Appwrite Cloud (latest version) as Backend-as-a-Service
+- Appwrite SDK for JavaScript/TypeScript
+- Appwrite Databases for document storage
+- Appwrite Authentication with role-based permissions
+- Appwrite Storage for file uploads (invoices, documents)
+- Appwrite Functions for serverless logic (auto-calculations, notifications)
+- Appwrite Realtime for live data synchronization
+
+State Management:
+- Zustand for global state management
+- React Query for server state
+- Context API for auth state
+
+Development Tools:
+- ESLint and Prettier for code quality
+- TypeScript strict type checking
+- Git for version control
+
+═══════════════════════════════════════════════════════════════
+
+PROJECT STRUCTURE:
+
+Follow feature-based folder architecture:
+
+/src
+  /components          # Reusable UI components
+    /ui               # shadcn/ui base components
+    /layout           # Header, Sidebar, Footer
+    /common           # Shared components (SearchBar, FilterDropdown, DatePicker)
+  /features           # Feature-based modules
+    /auth             # Authentication (Login, Register, ProtectedRoute)
+    /leads            # Lead Management module
+      /components     # LeadCard, LeadGrid, LeadStatusFilter, LeadForm
+      /hooks          # useLeads, useLeadStats
+      /api            # Lead API calls
+      /types          # Lead TypeScript interfaces
+    /projects         # Project Management module
+      /components     # ProjectCard, ProjectList, ProjectDetail, ProjectForm
+      /hooks          # useProjects, useProjectStats
+      /api            # Project API calls
+      /types          # Project TypeScript interfaces
+    /tasks            # Task Management module
+      /components     # TaskBoard, TaskCard, TaskForm, KanbanColumn
+      /hooks          # useTasks, useTaskDragDrop
+      /api            # Task API calls
+      /types          # Task TypeScript interfaces
+    /finance          # Financial Dashboard module
+      /components     # FinanceCharts, RevenueCard, CostAnalysis, MonthlyReport
+      /hooks          # useFinancialData, useReports
+      /api            # Finance API calls
+      /types          # Finance TypeScript interfaces
+  /lib                # Utility libraries
+    /appwrite.ts      # Appwrite client configuration
+    /utils.ts         # Helper functions
+    /constants.ts     # App-wide constants
+  /hooks              # Global custom hooks
+  /types              # Global TypeScript types
+  /routes             # Route configurations
+  /store              # Zustand stores
+  /styles             # Global styles and Tailwind config
+
+═══════════════════════════════════════════════════════════════
+
+DATABASE ARCHITECTURE (APPWRITE COLLECTIONS):
+
+1. USERS Collection:
+   - user_id (string, unique, indexed)
+   - email (string, unique, required)
+   - name (string, required)
+   - role (enum: 'admin', 'project_manager', 'finance', 'team_member')
+   - avatar_url (string, optional)
+   - created_at (datetime)
+   - updated_at (datetime)
+   Permissions: Read: Users, Write: Admins only
+
+2. LEADS Collection:
+   - lead_id (string, unique, indexed)
+   - name (string, required)
+   - company_name (string)
+   - email (string, required)
+   - phone (string)
+   - status (enum: 'new', 'hot', 'cold', 'old', 'closed')
+   - source (enum: 'website', 'referral', 'cold_call', 'social_media', 'other')
+   - contact_person (string)
+   - notes (text)
+   - converted_to_project (boolean, default: false)
+   - project_id (string, optional, relationship to Projects)
+   - created_by (string, relationship to Users)
+   - created_at (datetime, indexed)
+   - updated_at (datetime)
+   - conversion_date (datetime, optional)
+   Permissions: Read: All authenticated users, Write: Admin, Project Manager
+
+3. PROJECTS Collection:
+   - project_id (string, unique, indexed)
+   - project_number (string, unique, auto-generated: "PRJ-{year}-{sequential}")
+   - name (string, required)
+   - description (text)
+   - category (enum: 'web_development', 'mobile_app', 'design', 'consulting', 'other')
+   - status (enum: 'active', 'in_progress', 'on_hold', 'completed', 'cancelled')
+   - budget (float, required)
+   - charged_amount (float, required)
+   - actual_cost (float, default: 0)
+   - profit (float, calculated: charged_amount - actual_cost)
+   - client_name (string)
+   - start_date (datetime, required)
+   - end_date (datetime, optional)
+   - estimated_completion (datetime)
+   - created_by (string, relationship to Users)
+   - assigned_to (array of strings, relationship to Users)
+   - lead_id (string, optional, relationship to Leads)
+   - total_tasks (integer, default: 0)
+   - completed_tasks (integer, default: 0)
+   - created_at (datetime)
+   - updated_at (datetime)
+   Indexes: project_number, status, created_at
+   Permissions: Read: All authenticated, Write: Admin, Project Manager
+
+4. TASKS Collection:
+   - task_id (string, unique, indexed)
+   - project_id (string, required, relationship to Projects, indexed)
+   - title (string, required)
+   - description (text)
+   - status (enum: 'todo', 'in_progress', 'review', 'completed', 'blocked')
+   - priority (enum: 'low', 'medium', 'high', 'urgent')
+   - assigned_to (string, relationship to Users)
+   - created_by (string, relationship to Users)
+   - due_date (datetime)
+   - estimated_hours (float)
+   - actual_hours (float, default: 0)
+   - order (integer, for drag-drop positioning)
+   - attachments (array of strings)
+   - created_at (datetime)
+   - updated_at (datetime)
+   - completed_at (datetime, optional)
+   Indexes: project_id, status, assigned_to
+   Permissions: Read: All authenticated, Write: Assigned user, Admin, Project Manager
+
+5. FINANCIAL_RECORDS Collection:
+   - record_id (string, unique, indexed)
+   - project_id (string, required, relationship to Projects, indexed)
+   - transaction_type (enum: 'revenue', 'cost', 'expense', 'refund')
+   - category (enum: 'development', 'design', 'marketing', 'infrastructure', 'salary', 'other')
+   - amount (float, required)
+   - description (text)
+   - invoice_number (string, optional)
+   - payment_status (enum: 'pending', 'received', 'overdue')
+   - transaction_date (datetime, required, indexed)
+   - created_by (string, relationship to Users)
+   - created_at (datetime)
+   - updated_at (datetime)
+   Indexes: project_id, transaction_date, transaction_type
+   Permissions: Read: Admin, Finance, Write: Admin, Finance
+
+6. MILESTONES Collection:
+   - milestone_id (string, unique)
+   - project_id (string, required, relationship to Projects)
+   - title (string, required)
+   - description (text)
+   - due_date (datetime, required)
+   - status (enum: 'pending', 'in_progress', 'completed')
+   - payment_linked (boolean)
+   - amount (float, optional)
+   - created_at (datetime)
+   - completed_at (datetime, optional)
+   Permissions: Read: All authenticated, Write: Admin, Project Manager
+
+═══════════════════════════════════════════════════════════════
+
+CORE FEATURE REQUIREMENTS:
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+MODULE 1: AUTHENTICATION & AUTHORIZATION
+
+Implementation Requirements:
+✓ Appwrite Authentication integration with email/password
+✓ Role-based access control (RBAC) using Appwrite Teams and Roles:
+  - Admin: Full access to all modules
+  - Project Manager: Leads, Projects, Tasks (read/write), Finance (read-only)
+  - Finance: Finance module (full access), Projects (read-only)
+  - Team Member: Assigned tasks and projects only
+✓ Protected routes with role checking
+✓ Persistent sessions with automatic token refresh
+✓ Login/Logout functionality with loading states
+✓ User profile page with avatar upload (Appwrite Storage)
+✓ Password reset flow using Appwrite Recovery
+✓ Session expiry handling with redirect to login
+
+UI Components:
+- Login page with form validation
+- Register page with role selection (admin only)
+- Protected route wrapper component
+- User profile dropdown in header
+- Role-based navigation menu
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+MODULE 2: LEAD TRACKING SYSTEM
+
+Dashboard Features:
+✓ Lead overview cards showing counts by status (New, Hot, Cold, Old, Closed)
+✓ Grid/List view toggle for lead display
+✓ Status-based color coding (New: Blue, Hot: Red, Cold: Gray, Old: Purple, Closed: Green)
+✓ Multi-filter system:
+  - By status (multi-select)
+  - By source (dropdown)
+  - By date range (date picker)
+  - By search query (name, email, company)
+✓ Sort options: Date created, Last updated, Name (A-Z)
+
+Lead Management:
+✓ Create new lead modal with form:
+  - Name, Company, Email, Phone (with validation)
+  - Source selection
+  - Initial status assignment
+  - Notes textarea
+✓ Edit lead functionality with inline editing
+✓ Delete lead with confirmation dialog
+✓ Bulk actions: Bulk status update, Bulk delete
+✓ Convert lead to project workflow:
+  - Opens project creation form pre-filled with lead data
+  - Automatically links lead_id to new project
+  - Updates lead status to "closed" and sets conversion_date
+  - Marks converted_to_project as true
+
+Analytics & Reports:
+✓ Monthly lead conversion rate chart (line chart)
+✓ Lead source breakdown (pie chart)
+✓ Lead status distribution (bar chart)
+✓ Yearly trends with month-by-month comparison
+✓ Export reports to PDF and Excel (XLSX)
+✓ Date range selector for custom report periods
+
+Real-time Updates:
+✓ Live lead status changes using Appwrite Realtime
+✓ Toast notifications for lead updates
+✓ Optimistic UI updates with React Query mutations
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+MODULE 3: PROJECT MANAGEMENT SYSTEM
+
+Project Dashboard:
+✓ Project cards with key metrics:
+  - Project number (auto-generated: PRJ-2025-001)
+  - Project name and category badge
+  - Status indicator with color coding
+  - Budget vs. Actual cost progress bar
+  - Profit display with percentage
+  - Task completion percentage (completed_tasks / total_tasks)
+  - Timeline progress bar
+✓ View options: Grid view (cards), List view (table), Timeline view (Gantt-style)
+✓ Filtering system:
+  - By status (Active, Completed, On Hold, In Progress)
+  - By category
+  - By date range (start_date)
+  - By assigned team members
+  - By budget range (slider)
+✓ Search functionality: Project name, project number, client name
+✓ Sort options: Date created, Budget, Profit, Completion percentage
+
+Project Creation:
+✓ Multi-step project creation form:
+  Step 1: Basic Info (Name, Description, Category, Client)
+  Step 2: Financial (Budget, Charged Amount, Start Date, Est. Completion)
+  Step 3: Team Assignment (Multi-select users)
+  Step 4: Milestones (Optional milestone creation)
+✓ Auto-generate sequential project number
+✓ Form validation with Zod schema
+✓ Auto-calculate profit on form input change
+✓ Save as draft functionality
+
+Project Detail View:
+✓ Comprehensive project overview section:
+  - All project details displayed
+  - Edit button for inline editing
+  - Status change dropdown with confirmation
+  - Delete project button (admin only) with cascade warning
+✓ Financial summary card:
+  - Budget, Charged Amount, Actual Cost, Profit
+  - Visual profit margin indicator
+  - Cost breakdown chart (pie chart)
+  - Add expense button linking to finance module
+✓ Timeline and milestones section:
+  - Visual timeline with start and end dates
+  - Milestone list with status indicators
+  - Add/Edit milestone functionality
+  - Milestone completion tracking
+✓ Team members section:
+  - Avatar list of assigned team members
+  - Add/Remove team members
+  - Member activity log
+
+Integrated Task Management (Within Project Detail):
+✓ Kanban-style task board with columns:
+  - To Do, In Progress, Review, Completed, Blocked
+✓ Drag-and-drop task cards between columns using React DnD:
+  - Smooth drag animations
+  - Auto-save position on drop
+  - Update task status on column change
+  - Optimistic UI updates
+✓ Task card details:
+  - Task title and description preview
+  - Priority badge (color-coded: Low, Medium, High, Urgent)
+  - Assigned user avatar
+  - Due date with overdue indicator
+  - Attachment count icon
+  - Quick actions: Edit, Delete, Change priority
+✓ Create new task:
+  - Modal form with fields: Title, Description, Priority, Assigned To, Due Date, Estimated Hours
+  - File attachment upload (Appwrite Storage)
+  - Create and add another button
+✓ Task detail modal:
+  - Full task information display
+  - Edit inline functionality
+  - Comment/Note section
+  - Activity log (status changes, assignments)
+  - Attachment preview and download
+✓ Task filters within board:
+  - By assigned user
+  - By priority
+  - By due date range
+  - Show/Hide completed tasks
+✓ Automatic project status update logic:
+  - When all tasks are marked "completed", trigger project status change to "Completed"
+  - Use Appwrite Function or client-side logic to check:
+    - Count total tasks for project
+    - Count completed tasks
+    - If total_tasks > 0 AND completed_tasks === total_tasks, update project status
+  - Show confirmation modal before auto-completing project
+  - Update project end_date to current date
+  - Send notification to project manager
+
+Project Actions:
+✓ Export project report (PDF) with all details, tasks, and financial summary
+✓ Clone project (create duplicate with new project number)
+✓ Archive project (soft delete, hide from main view)
+✓ Project activity timeline showing all changes
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+MODULE 4: FINANCIAL DASHBOARD
+
+Main Dashboard:
+✓ Key financial metrics cards (current month):
+  - Total Revenue Received (green card)
+  - Total Project Costs (red card)
+  - Net Profit (blue card with profit margin percentage)
+  - Active Projects Value (sum of all active project budgets)
+✓ Monthly financial overview chart (bar chart):
+  - X-axis: Months
+  - Y-axis: Amount
+  - Two bars per month: Revenue vs. Costs
+  - Profit line overlay
+✓ Yearly financial summary section:
+  - Total revenue for year
+  - Total costs for year
+  - Net profit for year
+  - Average profit margin
+  - Month-by-month breakdown table
+✓ Project-wise financial breakdown table:
+  - Columns: Project Number, Project Name, Budget, Charged, Actual Cost, Profit, Profit %
+  - Sortable columns
+  - Search by project name/number
+  - Color-coded profit column (green for positive, red for negative)
+  - Click row to view detailed project finances
+
+Financial Reports:
+✓ Monthly report generation:
+  - Select month and year
+  - Shows all transactions for that month
+  - Revenue breakdown by project
+  - Cost breakdown by category
+  - Profit/Loss statement
+  - Export to PDF and Excel
+✓ Yearly report generation:
+  - Full year financial summary
+  - Quarter-by-quarter comparison
+  - Top performing projects by profit
+  - Cost analysis by category
+  - Revenue trends chart
+  - Export functionality
+✓ Budget vs. Actual analysis:
+  - Project comparison table
+  - Variance calculation (Budget - Actual Cost)
+  - Variance percentage
+  - Projects over budget highlighted in red
+  - Filter by date range and project status
+
+Transaction Management:
+✓ View all financial transactions in a data table:
+  - Columns: Date, Project, Type, Category, Amount, Status, Invoice #
+  - Pagination (50 records per page)
+  - Advanced filters: Type, Category, Date range, Project
+  - Sort by any column
+✓ Add new transaction:
+  - Modal form with fields: Project (dropdown), Type, Category, Amount, Description, Invoice Number, Payment Status, Transaction Date
+  - File upload for invoice/receipt (Appwrite Storage)
+  - Validation to ensure positive amounts
+  - Automatically update project actual_cost when type is "cost" or "expense"
+✓ Edit/Delete transactions with audit log
+✓ Mark payment status (Pending → Received/Overdue)
+
+Revenue Forecasting:
+✓ Calculate projected revenue based on:
+  - Active projects' charged amounts
+  - Projects in pipeline (leads likely to convert)
+  - Historical conversion rates
+✓ Display forecast chart for next 3 months
+✓ Comparison with actual revenue trends
+
+Real-time Financial Updates:
+✓ Automatic profit calculation using Appwrite Function:
+  - Trigger on Projects collection update
+  - Calculate: profit = charged_amount - actual_cost
+  - Update project document
+✓ Automatic actual_cost update when new financial record added:
+  - Sum all "cost" and "expense" type records for a project
+  - Update project's actual_cost field
+  - Recalculate profit
+✓ Live updates to financial dashboard using Appwrite Realtime
+✓ Toast notifications for financial transactions
+
+Export Functionality:
+✓ Export monthly reports to PDF with company branding
+✓ Export to Excel (XLSX) with multiple sheets:
+  - Summary sheet
+  - Projects sheet
+  - Transactions sheet
+  - Charts sheet
+✓ Email report functionality (optional: use Appwrite Functions with email service)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+MODULE 5: INTERCONNECTED WORKFLOWS
+
+Critical Data Flow Logic:
+✓ Lead → Project conversion workflow:
+  1. User clicks "Convert to Project" on lead
+  2. Opens project creation form with lead data pre-filled
+  3. User completes project details
+  4. On project creation:
+     - Create new project document with lead_id reference
+     - Update lead document: status="closed", converted_to_project=true, project_id={new_project_id}, conversion_date={current_date}
+     - Show success toast with link to new project
+  5. Lead dashboard updates conversion metrics in real-time
+
+✓ Project → Tasks → Project Status workflow:
+  1. User creates tasks within a project
+  2. Project document's total_tasks increments
+  3. When user marks task as "completed":
+     - Update task status to "completed"
+     - Update task completed_at timestamp
+     - Increment project's completed_tasks count
+     - Check if completed_tasks === total_tasks
+     - If true, trigger auto-complete logic
+  4. Auto-complete logic:
+     - Show modal: "All tasks are completed. Mark project as completed?"
+     - If user confirms:
+       - Update project status to "Completed"
+       - Set project end_date to current date
+       - Send notification to team members
+       - Update financial dashboard to reflect completed project
+     - If user cancels:
+       - Keep project status as is
+       - Log admin override
+
+✓ Project → Financial Records workflow:
+  1. User adds financial record (cost/expense) for a project
+  2. Appwrite Function or client-side logic triggers:
+     - Query all financial records for that project_id where type="cost" OR type="expense"
+     - Sum all amounts
+     - Update project's actual_cost field
+     - Recalculate profit = charged_amount - actual_cost
+     - Update project document
+  3. Financial dashboard updates automatically
+  4. Project card shows updated profit immediately
+
+✓ Financial Dashboard ← Projects ← Tasks data flow:
+  1. Financial dashboard queries all projects
+  2. For monthly report:
+     - Filter projects by start_date within selected month
+     - Sum all charged_amounts for revenue
+     - Sum all actual_costs for costs
+     - Calculate profit: total_revenue - total_costs
+  3. For project-wise breakdown:
+     - Display each project's financial metrics
+     - Include task completion percentage
+     - Link to project detail view on row click
+  4. Real-time updates when:
+     - New project created
+     - Financial record added/updated
+     - Project status changes
+
+✓ Real-time Synchronization using Appwrite Realtime:
+  1. Subscribe to collection changes:
+     - Leads collection: Update lead dashboard on any lead change
+     - Projects collection: Update project cards and financial metrics
+     - Tasks collection: Update task board and project completion percentage
+     - Financial_records collection: Update financial dashboard
+  2. Implement optimistic updates with React Query:
+     - Update UI immediately on user action
+     - Sync with server in background
+     - Rollback on error with toast notification
+
+═══════════════════════════════════════════════════════════════
+
+UI/UX REQUIREMENTS:
+
+Design System:
+✓ Color Palette:
+  - Primary: Blue (#3B82F6)
+  - Success: Green (#10B981)
+  - Warning: Orange (#F59E0B)
+  - Danger: Red (#EF4444)
+  - Neutral: Gray scale (#F9FAFB to #111827)
+✓ Typography:
+  - Font: Inter (from Google Fonts)
+  - Headings: Bold, sizes 24px to 48px
+  - Body: Regular, 16px
+  - Small text: 14px
+✓ Spacing: Use Tailwind's spacing scale consistently
+✓ Shadows: Subtle shadows for cards and modals
+✓ Border radius: 8px for cards, 6px for buttons, 4px for inputs
+
+Layout:
+✓ Responsive sidebar navigation:
+  - Collapsible on mobile (hamburger menu)
+  - Icons with labels
+  - Active route highlighting
+  - Role-based menu items
+✓ Top header with:
+  - App logo/name
+  - Global search bar (search across leads, projects, tasks)
+  - Notifications icon with badge
+  - User profile dropdown
+✓ Main content area with breadcrumbs
+✓ Footer with app version and links
+
+Components:
+✓ Consistent button styles (Primary, Secondary, Outline, Ghost, Danger)
+✓ Form inputs with error states and validation messages
+✓ Loading states for all async operations (skeleton screens, spinners)
+✓ Toast notifications for user actions (success, error, info, warning)
+✓ Modal dialogs with backdrop blur
+✓ Confirmation dialogs for destructive actions
+✓ Data tables with pagination, sorting, and filtering
+✓ Empty states with illustrations and call-to-action
+✓ Error boundaries for graceful error handling
+✓ 404 and 500 error pages
+
+Accessibility:
+✓ ARIA labels on interactive elements
+✓ Keyboard navigation support
+✓ Focus indicators on all focusable elements
+✓ Alt text for images
+✓ Semantic HTML elements
+
+Performance:
+✓ Code splitting with React.lazy and Suspense
+✓ Image optimization (use Appwrite image transformations)
+✓ Debounced search inputs
+✓ Virtualized lists for large datasets (react-window)
+✓ Memoization of expensive calculations (useMemo, useCallback)
+✓ React Query caching with appropriate stale times
+
+Mobile Responsiveness:
+✓ Mobile-first design approach
+✓ Touch-friendly button sizes (minimum 44x44px)
+✓ Responsive data tables (convert to cards on mobile)
+✓ Swipe gestures for task cards
+✓ Bottom sheet modals on mobile instead of centered modals
+
+═══════════════════════════════════════════════════════════════
+
+APPWRITE CONFIGURATION:
+
+Setup Instructions:
+1. Create new Appwrite Cloud project or self-hosted instance
+2. Configure Authentication:
+   - Enable Email/Password provider
+   - Set session length to 30 days
+   - Configure password policy (min 8 characters)
+3. Create Database named "business_management_db"
+4. Create all 6 collections as specified above with exact attributes
+5. Set up Appwrite Storage bucket:
+   - Name: "project_documents"
+   - Max file size: 10MB
+   - Allowed file types: PDF, DOC, DOCX, XLS, XLSX, PNG, JPG
+   - Enable compression for images
+6. Configure CORS settings to allow Replit domain
+7. Create Appwrite Functions (Node.js runtime):
+   - Function 1: "calculate_project_profit"
+     - Trigger: Projects collection update
+     - Logic: Calculate profit = charged_amount - actual_cost
+   - Function 2: "update_actual_cost"
+     - Trigger: Financial_records collection create/update
+     - Logic: Sum costs for project and update project.actual_cost
+   - Function 3: "check_project_completion"
+     - Trigger: Tasks collection update
+     - Logic: Check if all tasks completed, update project status
+8. Set up Teams and Roles:
+   - Create default roles: admin, project_manager, finance, team_member
+   - Assign permissions to each role for each collection
+
+Environment Variables (.env.local):
+VITE_APPWRITE_ENDPOINT=https://cloud.appwrite.io/v1
+VITE_APPWRITE_PROJECT_ID=your_project_id
+VITE_APPWRITE_DATABASE_ID=your_database_id
+VITE_APPWRITE_STORAGE_BUCKET_ID=your_bucket_id
+VITE_APPWRITE_LEADS_COLLECTION_ID=leads_collection_id
+VITE_APPWRITE_PROJECTS_COLLECTION_ID=projects_collection_id
+VITE_APPWRITE_TASKS_COLLECTION_ID=tasks_collection_id
+VITE_APPWRITE_FINANCIAL_RECORDS_COLLECTION_ID=financial_records_collection_id
+VITE_APPWRITE_MILESTONES_COLLECTION_ID=milestones_collection_id
+VITE_APPWRITE_USERS_COLLECTION_ID=users_collection_id
+
+═══════════════════════════════════════════════════════════════
+
+DEVELOPMENT BEST PRACTICES:
+
+Code Quality:
+✓ Use TypeScript strict mode for type safety
+✓ Create interfaces for all data models
+✓ Use const for all variables that don't change
+✓ Avoid any type; use proper typing
+✓ Extract magic numbers and strings to constants file
+✓ Write descriptive variable and function names
+✓ Keep functions small and single-purpose
+✓ Use early returns to reduce nesting
+
+Component Structure:
+✓ Use functional components with hooks
+✓ Extract complex logic to custom hooks
+✓ Keep components under 200 lines; split if larger
+✓ Separate presentational and container components
+✓ Use composition over inheritance
+✓ Props: Use TypeScript interfaces for prop typing
+✓ Avoid prop drilling; use context or state management
+
+State Management:
+✓ Use Zustand for global client state (auth, UI preferences)
+✓ Use React Query for all server state (API data)
+✓ Use local state (useState) for component-specific state
+✓ Use useReducer for complex state logic
+✓ Never mutate state directly
+✓ Keep state as close to where it's used as possible
+
+Error Handling:
+✓ Wrap Appwrite API calls in try-catch blocks
+✓ Show user-friendly error messages in toasts
+✓ Log errors to console in development
+✓ Implement error boundaries for component crashes
+✓ Handle network errors gracefully
+✓ Provide retry mechanisms for failed requests
+
+Performance Optimization:
+✓ Use React.memo for expensive components
+✓ Use useMemo for expensive calculations
+✓ Use useCallback for functions passed as props
+✓ Implement pagination for large lists
+✓ Use React Query's caching strategies
+✓ Lazy load routes with React.lazy
+✓ Optimize bundle size with code splitting
+
+Security:
+✓ Never expose Appwrite API keys in frontend code
+✓ Validate all user inputs on both client and server
+✓ Implement proper role-based permissions
+✓ Sanitize user-generated content before display
+✓ Use HTTPS for all API calls
+✓ Implement rate limiting for API calls
+✓ Set proper Appwrite collection permissions
+
+Testing:
+✓ Write unit tests for utility functions
+✓ Test custom hooks with React Testing Library
+✓ Test critical user flows (E2E tests optional)
+✓ Test error states and edge cases
+✓ Maintain minimum 70% code coverage
+
+═══════════════════════════════════════════════════════════════
+
+ADDITIONAL FEATURES:
+
+Notifications System:
+✓ Real-time in-app notifications for:
+  - Task assignments
+  - Project status changes
+  - Payment received
+  - Project deadlines approaching
+  - Task overdue alerts
+✓ Notification center with unread count badge
+✓ Mark as read/unread functionality
+✓ Clear all notifications option
+
+Dashboard Homepage:
+✓ Overview dashboard showing:
+  - Key metrics: Total active projects, Total revenue (month), Tasks due this week, Hot leads count
+  - Recent activity feed (last 10 activities)
+  - Upcoming deadlines (next 7 days)
+  - Quick action buttons: Add Lead, Create Project, Add Task
+  - Charts: Monthly revenue trend, Project status distribution
+✓ Customizable widgets (drag to rearrange)
+
+Search & Filter:
+✓ Global search bar in header:
+  - Search across leads, projects, tasks
+  - Show results grouped by entity type
+  - Click result to navigate to detail page
+  - Recent searches saved
+✓ Advanced filter panel on each module:
+  - Multiple filter criteria
+  - Save filter presets
+  - Clear all filters button
+
+Export & Import:
+✓ Export data to Excel and PDF
+✓ Import leads from CSV file
+✓ Import projects from Excel template
+✓ Bulk import with validation and error reporting
+
+Settings Page:
+✓ User preferences: Theme (light/dark), Language, Timezone
+✓ Company settings: Logo upload, Company name, Currency
+✓ Notification preferences: Email notifications toggle
+✓ Account settings: Change password, Two-factor auth (if Appwrite supports)
+
+Activity Logs:
+✓ Track all user actions
+✓ Display activity timeline on each entity (lead, project, task)
+✓ Show who did what and when
+✓ Filter activity by user and date
+
+═══════════════════════════════════════════════════════════════
+
+DEPLOYMENT & PRODUCTION:
+
+Build Process:
+✓ Run `npm run build` to create production build
+✓ Optimize assets and bundle size
+✓ Generate source maps for debugging
+✓ Set environment variables for production
+
+Replit Deployment:
+✓ Configure Replit to use Node.js environment
+✓ Set up automatic deployments on git push
+✓ Configure custom domain (optional)
+✓ Set up HTTPS (automatic with Replit)
+
+Performance Monitoring:
+✓ Implement basic analytics (Google Analytics or similar)
+✓ Track page load times
+✓ Monitor API response times
+✓ Log errors to error tracking service (optional: Sentry)
+
+Maintenance:
+✓ Regular dependency updates
+✓ Security patches
+✓ Database backups (Appwrite Cloud handles this)
+✓ Performance optimization reviews
+
+═══════════════════════════════════════════════════════════════
+
+DELIVERABLES:
+
+When development is complete, ensure the following are ready:
+
+1. ✅ Fully functional web application with all modules working
+2. ✅ Responsive design working on desktop, tablet, and mobile
+3. ✅ All CRUD operations tested and functional
+4. ✅ Appwrite integration configured and working
+5. ✅ Authentication with role-based access working
+6. ✅ Real-time updates functioning across all modules
+7. ✅ Export functionality (PDF, Excel) working
+8. ✅ All interconnected workflows tested
+9. ✅ Error handling and loading states implemented
+10. ✅ Clean, well-organized codebase following best practices
+11. ✅ README.md with setup instructions and feature documentation
+12. ✅ Environment variables documented
+13. ✅ Deployment on Replit with live URL
+14. ✅ Demo data seeded for testing (optional but recommended)
+
+═══════════════════════════════════════════════════════════════
+
+IMPORTANT NOTES:
+
+• Follow the exact data flow and workflow logic specified
+• Ensure all modules are truly interconnected as described
+• Test the automatic project completion when all tasks are done
+• Verify financial calculations are accurate
+• Make sure lead-to-project conversion works seamlessly
+• Test real-time updates thoroughly
+• Implement proper error handling throughout
+• Keep code clean, modular, and maintainable
+• Use consistent naming conventions
+• Comment complex logic
+• Optimize for performance from the start
+• Think about edge cases and handle them gracefully
+
+Build this application to be production-ready, scalable, and maintainable. The end result should be a professional business management system that handles leads, projects, tasks, and finances with seamless data flow between all modules.
+ now based on t his project remov eteh supa base and data base connect complaty and cheng to local browser storage propelry and inthe login put admin123 password admin123 and give me the full project as a  command o in the termial to do this project perfectluy with the reactjs and tailwind css based on that givemeteh commnasde to install and commands to craete teh folder and file withthe code full y anlsys and givemetejh full ocde like a advance proffesional devleoepr
